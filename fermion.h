@@ -1,5 +1,7 @@
 #pragma once
 
+
+
 template<class Lattice>
 struct FermionVector {
   const Lattice& lattice;
@@ -67,16 +69,18 @@ struct Fermion {
   const DualSpinStructure& spin;
   const RefinedIcosahedronDual& dual;
 
+  const bool is_Rich;
   const bool is_triv;
 
   std::vector<double> kappas; // dual.directedlinkidx
   std::vector<double> mus; // dual.idx
 
 
-  Fermion( const DualSpinStructure& spin_, const bool is_triv=false )
+  Fermion( const DualSpinStructure& spin_, const bool is_triv=false, const bool is_Rich=false )
     : spin(spin_)
     , dual(spin.dual)
     , is_triv(is_triv)
+    , is_Rich(is_Rich)
   {
     if(is_triv){
       kappas.resize( dual.NDirectedLinks() );
@@ -133,17 +137,37 @@ struct Fermion {
     kappas.clear();
     kappas.resize( dual.NDirectedLinks() );
     for(Idx il=0; il<dual.NDirectedLinks(); il++) {
-      kappas[il] = 2.0*dual.link_volumes[il] / dual.ells[il] / dual.mean_ell;
+      if(!is_Rich){
+        kappas[il] = 2.0*dual.link_volumes[il] / dual.ells[il] / dual.mean_ell;
+      } else {
+        const DirectedLink ell = dual.directedlinkidx2DirectedLink(il);
+        const Idx if1 = ell.first;
+
+        double sum_ell=0.0;
+        for(int nu=0; nu<3; nu++) {
+          const Idx im = dual.directedlinkidx(if1, nu);
+          const double len_em = 2.0*dual.link_volumes_flat[im]/dual.ells_flat[im];
+          sum_ell += len_em;
+        }
+        const double len_ell = 2.0*dual.link_volumes_flat[il]/dual.ells_flat[il];
+
+        kappas[il] = 2.0*len_ell / sum_ell;
+        std::cout << "# debug.. " << len_ell / sum_ell << std::endl;
+      }
     }
   }
 
   void set_mus(){
     mus.clear();
     mus.resize( dual.NVertices() );
-
     for(Idx i=0; i<dual.NVertices(); i++){
-      for(int df=0; df<3; df++) mus[i] += kappas[dual.directedlinkidx(i,df)];
-      mus[i] *= 0.5;
+      if(!is_Rich){
+        for(int df=0; df<3; df++) mus[i] += kappas[dual.directedlinkidx(i,df)];
+        mus[i] *= 0.5;
+      }
+      else{
+        mus[i] = 1.0;
+      }
     }
   }
 

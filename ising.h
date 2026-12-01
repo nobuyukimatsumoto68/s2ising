@@ -3,6 +3,7 @@
 
 #include <random>
 #include <stack>
+#include <cassert>
 
 template<Idx N>
 class Ising{
@@ -19,13 +20,15 @@ public:
   // std::map<const Link, const double> As;
   std::vector<double> dbeta_dmus; // directedlinkidx
   std::vector<double> dbeta_dkappas; // directedlinkidx
+  const bool is_Rich;
 
-  Ising( DualLoop<N>& loops_ )
+  Ising( DualLoop<N>& loops_, const bool is_Rich=false)
     : loops(loops_)
     , D(loops.D)
     , spin(D.spin)
     , dual(D.dual)
     , lattice(dual.simplicial)
+    , is_Rich(is_Rich)
   {
     FillAugmentedTs();
     FillBetas();
@@ -70,27 +73,86 @@ public:
     beta.clear();
     beta.resize( dual.NDirectedLinks() );
     for(Idx il=0; il<dual.NDirectedLinks(); il++) {
-      const DirectedLink link = dual.directedlinkidx2DirectedLink(il);
-      const Idx if1 = link.first;
-      const FaceCoords f1 = dual.idx2FaceCoords(if1);
-      const int df12 = link.second;
-      FaceCoords f2; dual.shift(f2, f1, df12);
-      const Idx if2 = dual.idx(f2);
-      const int df21 = dual.getDirection.at(Link{if2,if1});
+      if(!is_Rich){
+        const DirectedLink link = dual.directedlinkidx2DirectedLink(il);
+        const Idx if1 = link.first;
+        const FaceCoords f1 = dual.idx2FaceCoords(if1);
+        const int df12 = link.second;
+        FaceCoords f2; dual.shift(f2, f1, df12);
+        const Idx if2 = dual.idx(f2);
+        const int df21 = dual.getDirection.at(Link{if2,if1});
 
-      const double t12 = ts_aug[DirectedLink{if1,df12}];
-      const double t21 = ts_aug[DirectedLink{if2,df21}];
-      const double t = t12*t21;
+        const double t12 = ts_aug[DirectedLink{if1,df12}];
+        const double t21 = ts_aug[DirectedLink{if2,df21}];
+        const double t = t12*t21;
 
-      betas.insert( {DirectedLink{if1,df12}, std::atanh(t)} );
-      betas.insert( {DirectedLink{if2,df21}, std::atanh(t)} );
-      beta[il] = std::atanh(t);
+        betas.insert( {DirectedLink{if1,df12}, std::atanh(t)} );
+        betas.insert( {DirectedLink{if2,df21}, std::atanh(t)} );
+        beta[il] = std::atanh(t);
+      }
+      else {
+        const DirectedLink ell = dual.directedlinkidx2DirectedLink(il);
+        const Idx if1 = ell.first;
+        const FaceCoords f1 = dual.idx2FaceCoords(if1);
+        const int df12 = ell.second;
 
-      // const double b12 = std::atanh(t12);
-      // const double b21 = std::atanh(t21);
-      // const double asq = std::cosh(b12+b21)*std::cosh(b12-b21);
-      // As.insert( {DirectedLink{if1,df12}, std::sqrt(asq)} );
-      // As.insert( {DirectedLink{if2,df21}, std::sqrt(asq)} );
+        FaceCoords f2; dual.shift(f2, f1, df12);
+        const Idx if2 = dual.idx(f2);
+        const int df21 = dual.getDirection.at(Link{if2,if1});
+        const Idx ilR = dual.directedlinkidx(if2, df21);
+        const DirectedLink ellR = dual.directedlinkidx2DirectedLink(ilR);
+        assert( (ellR==DirectedLink{if2,df21}) );
+
+        //
+        const double almu = spin.alphas[il];
+        const Idx im = dual.directedlinkidx(if1, (df12+1)%3);
+        const double alnu = spin.alphas[im];
+        const Idx in = dual.directedlinkidx(if1, (df12+2)%3);
+        const double alrho= spin.alphas[in];
+
+        double al2 = M_PI - (alnu-almu);
+        double al3 = (alrho-almu-M_PI);
+        double al1 = M_PI - al2 - al3;
+
+        while(al1>M_PI) al1 -= 2.0*M_PI;
+        while(al1<-M_PI) al1 += 2.0*M_PI;
+        while(al2>M_PI) al2 -= 2.0*M_PI;
+        while(al2<-M_PI) al2 += 2.0*M_PI;
+        while(al3>M_PI) al3 -= 2.0*M_PI;
+        while(al3<-M_PI) al3 += 2.0*M_PI;
+
+        //
+        const double betmu = spin.alphas[ilR];
+        const Idx imR = dual.directedlinkidx(if2, (df21+1)%3);
+        const double betnu = spin.alphas[imR];
+        const Idx inR = dual.directedlinkidx(if2, (df21+2)%3);
+        const double betrho= spin.alphas[inR];
+
+        double bet2 = betrho-(betmu-M_PI);
+        double bet3 = 2.0*M_PI-(betnu-(betmu-M_PI));
+        double bet1 = M_PI - bet2 - bet3;
+
+        while(bet1>M_PI) bet1 -= 2.0*M_PI;
+        while(bet1<-M_PI) bet1 += 2.0*M_PI;
+        while(bet2>M_PI) bet2 -= 2.0*M_PI;
+        while(bet2<-M_PI) bet2 += 2.0*M_PI;
+        while(bet3>M_PI) bet3 -= 2.0*M_PI;
+        while(bet3<-M_PI) bet3 += 2.0*M_PI;
+
+        //
+        const double kappa = D.kappas[il];
+
+        const double tanhLsq = kappa*kappa*std::cos(0.5*al2)*std::cos(0.5*al3)*std::cos(0.5*bet2)*std::cos(0.5*bet3)/std::cos(0.5*al1)/std::cos(0.5*bet1);
+        std::cout << "# debug0 " << kappa << std::endl;
+        std::cout << "# debug1 " << tanhLsq << std::endl;
+        std::cout << "# debug2 " << std::sqrt(tanhLsq) << std::endl;
+        std::cout << "# debug3 " << std::atanh(std::sqrt(tanhLsq)) << std::endl;
+
+        betas.insert( {DirectedLink{if1,df12}, std::atanh(std::sqrt(tanhLsq))} );
+        betas.insert( {DirectedLink{if2,df21}, std::atanh(std::sqrt(tanhLsq))} );
+        beta[il] = std::atanh(std::sqrt(tanhLsq));
+        std::cout << "# debug " << beta[il] << std::endl;
+      }
     }
   }
 

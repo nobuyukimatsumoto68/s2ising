@@ -39,6 +39,8 @@ const int nparallel = 8;
 #include "lattices.h"
 #include "groups.h"
 
+#include "sphere.h"
+
 
 #ifndef _OPENMP
 int omp_get_thread_num(){ return 0; }
@@ -56,6 +58,7 @@ int main(int argc, char* argv[]){
 
   FullIcosahedralGroup Ih( "multtablemathematica.dat", 3, 19, 60 );
   Rotation rot;
+  Sphere s2;
 
   for(int L : std::vector<int>{2,4,8,16,32,64}){
     if(L==1 || L%2==0){
@@ -70,12 +73,16 @@ int main(int argc, char* argv[]){
 
       // const Idx b0 = orbits.b0_g_pairs.back().first;
       // const Idx b0 = orbits.b0_g_pairs[norbits-1].first;
-      Idx if1;
-      for(if1=0; if1<dual.NVertices(); if1++){
-        const auto& b0_g = orbits.b0_g_pairs[if1];
-        if(b0_g.first==norbits-1) break;
+      for(Idx if1 : dual.basePoints){
+        // const auto& b0_g = orbits.b0_g_pairs[if1];
+        auto r = dual.vertices[if1];
+        std::cout << L << " " << if1 << " " << s2.theta(r) << " " << s2.phi(r) << " " << 2.0*M_PI/(dual.site_volumes[if1]) << std::endl;
       }
-      std::cout << L << " " << dual.mean_ell << " " << std::pow(dual.mean_ell, 2) * 2.0*M_PI/(dual.site_volumes[if1]) << std::endl;
+      // for(if1=0; if1<dual.NVertices(); if1++){
+      //   const auto& b0_g = orbits.b0_g_pairs[if1];
+      //   std::cout << L << " " << dual.mean_ell << " " << std::pow(dual.mean_ell, 2) * 2.0*M_PI/(dual.site_volumes[if1]) << std::endl;
+      //   if(b0_g.first==norbits-1) break;
+      // }
     }
   }
 
