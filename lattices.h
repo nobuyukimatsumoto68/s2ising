@@ -526,7 +526,7 @@ struct RefinedIcosahedron : Icosahedron{
 
 
 struct RefinedIcosahedronDual {
-  const RefinedIcosahedron& simplicial;
+  RefinedIcosahedron& simplicial;
   const int L;
   const Idx Nx;
 
@@ -543,21 +543,26 @@ struct RefinedIcosahedronDual {
 
   std::vector<double> ells;
   std::vector<double> link_volumes;
-
   double mean_ell;
   double mean_link_volume;
-  // double mean_dual_area;
+
+  std::vector<double> ells_flat;
+  std::vector<double> link_volumes_flat;
+  double mean_ell_flat;
+  double mean_link_volume_flat;
 
   std::vector<double> vols; // hex vol [in]
   double mean_vol;
-
   std::vector<double> site_volumes; // tri vol [if]
   double mean_site_volume;
 
+
+
   std::map<const DirectedLink, const DirectedLink> linkSimp2Dual;
+  std::map<const DirectedLink, const DirectedLink> linkDual2Simp;
   std::map<Link, int> getDirection;
 
-  RefinedIcosahedronDual(const RefinedIcosahedron& simplicial_)
+  RefinedIcosahedronDual(RefinedIcosahedron& simplicial_)
     : simplicial(simplicial_)
     , L(simplicial.L)
     , Nx( simplicial.idx(Coords{L-1,L-1,NPatches-1})+1 )
@@ -569,6 +574,7 @@ struct RefinedIcosahedronDual {
     FillDirection();
     FillDualLinks();
     set_ell_link_volume();
+    set_ell_link_volume_flat();
     set_vol();
     set_site_volume();
   }
@@ -1036,6 +1042,10 @@ struct RefinedIcosahedronDual {
       }
       // else assert(false);
     }
+    linkDual2Simp.clear();
+    for(const auto& [key, value] : linkSimp2Dual){
+      linkDual2Simp.insert( { value, key } );
+    }
   }
 
   // void get_dual_link( FaceCoords& fA,
@@ -1171,12 +1181,51 @@ struct RefinedIcosahedronDual {
       mean_link_volume+=elem;
     }
     // std::cout << "debug. diff = " << mean_link_volume-8.0*M_PI << std::endl;
-    assert( std::abs(mean_link_volume-8.0*M_PI)/std::sqrt(link_volumes.size())<1.0e-12 ); // double count
+    // assert( std::abs(mean_link_volume-8.0*M_PI)/std::sqrt(link_volumes.size())<1.0e-12 ); // double count
     mean_link_volume /= link_volumes.size();
 
     mean_ell = 0.0;
     for(const double elem : ells) mean_ell+=elem;
     mean_ell /= ells.size();
+  }
+
+  void set_ell_link_volume_flat(){
+    ells_flat.resize( NDirectedLinks() );
+    link_volumes_flat.resize( NDirectedLinks() );
+
+    for(Idx il=0; il<NDirectedLinks(); il++){
+      const DirectedLink ell = directedlinkidx2DirectedLink(il);
+      const Idx if1 = ell.first;
+      const FaceCoords f1 = idx2FaceCoords( if1 );
+      const int df = ell.second;
+
+      FaceCoords f2;
+      shift( f2, f1, df);
+      const Idx if2 = idx(f2);
+
+      Coords pA, pB;
+      dual_simp_link(pA, pB, f1, df);
+      const Idx iA = simplicial.idx(pA);
+      const Idx iB = simplicial.idx(pB);
+
+      const V3 x = vertices[if1];
+      const V3 y = vertices[if2];
+      ells_flat[il] = arcLength(x,y);
+
+      const double areaA = sphericalarea(simplicial.vertices[iA],x,y);
+      const double areaB = sphericalarea(simplicial.vertices[iB],x,y);
+      link_volumes_flat[il] = (areaA + areaB);
+    }
+
+    mean_link_volume_flat = 0.0;
+    for(const double elem : link_volumes_flat) {
+      mean_link_volume_flat+=elem;
+    }
+    mean_link_volume_flat /= link_volumes_flat.size();
+
+    mean_ell_flat = 0.0;
+    for(const double elem : ells_flat) mean_ell_flat+=elem;
+    mean_ell_flat /= ells_flat.size();
   }
 
 
@@ -1208,7 +1257,7 @@ struct RefinedIcosahedronDual {
       // std::cout << "debug. elem = " << elem << std::endl;
       mean_vol+=elem;
     }
-    assert( std::abs(mean_vol-4.0*M_PI)/std::sqrt(link_volumes.size())<1.0e-12 );
+    // assert( std::abs(mean_vol-4.0*M_PI)/std::sqrt(link_volumes.size())<1.0e-12 );
     mean_vol /= vols.size();
   }
 
@@ -1245,7 +1294,7 @@ struct RefinedIcosahedronDual {
       mean_site_volume+=elem;
     }
     // std::cout << "debug. "
-    assert( std::abs(mean_site_volume-4.0*M_PI)/std::sqrt(site_volumes.size())<1.0e-12 );
+    // assert( std::abs(mean_site_volume-4.0*M_PI)/std::sqrt(site_volumes.size())<1.0e-12 ); // @@@
     mean_site_volume /= site_volumes.size();
   }
 

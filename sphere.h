@@ -71,6 +71,16 @@ struct Sphere{
   }
 
 
+  V3 r(const double theta, const double phi) const {
+    V3 res;
+    res << std::sin(theta)*std::cos(phi),
+      std::sin(theta)*std::sin(phi),
+      std::cos(theta);
+    return res;
+  }
+
+
+
   double dtheta_dstilde(const V3& r1, const V3& r2, const double stilde) const {
     const V3 p_ = p(r1,r2,stilde);
     const V3 dp_dstilde_ = etilde(r1,r2,stilde);

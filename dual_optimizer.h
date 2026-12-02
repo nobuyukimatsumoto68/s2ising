@@ -320,3 +320,95 @@ public:
   }
 
 };
+
+
+
+
+class DualLatticeAreaCostEvaluator : public DualLatticeOptimizerBase{
+public:
+
+  // <CAB
+  // https://www.johndcook.com/blog/spherical_trigonometry/
+  double sphericalAngle( const V3& rC, const V3& rA, const V3& rB ) const {
+    const double b = arcLength(rC, rA);
+    const double c = arcLength(rA, rB);
+    const double a = arcLength(rB, rC);
+
+    const double numer = std::cos(a)-std::cos(b)*std::cos(c);
+    const double denom = std::sin(b)*std::sin(c);
+    return std::acos(numer/denom);
+  }
+
+
+  DualLatticeAreaCostEvaluator
+  (
+   RefinedIcosahedronDual& dual_,
+   const Icosahedron& icos_,
+   const FullIcosahedralGroup& Ih_,
+   const Rotation& rot_
+   )
+    :  DualLatticeOptimizerBase(dual_, icos_, Ih_, rot_)
+  {}
+
+
+  double cost( const double tol = 1.0e-10) const {
+    double sqrd = 0.0;
+
+    for(const Idx if1 : basePoints){
+
+      const V3 rf = dual.vertices[if1];
+
+      double area = 0.0;
+      for(int df=0; df<3; df++){
+        if2 = shift(if1, df);
+
+        simp pA, pB;
+        area iAB;
+      }
+
+
+      const FaceCoords nf = dual.idx2FaceCoords( iff );
+
+      FaceCoords nfA, nfB, nfC;
+      if(nf[3]==XZ){
+        dual.shiftPA( nfA, nf );
+        dual.shiftPB( nfB, nf );
+        dual.shiftPC( nfC, nf );
+      }
+      else if(nf[3]==ZY){
+        dual.shiftMA( nfA, nf );
+        dual.shiftMB( nfB, nf );
+        dual.shiftMC( nfC, nf );
+      }
+      else assert(false);
+
+      const V3 rfA = dual.vertices[dual.idx(nfA)];
+      const V3 rfB = dual.vertices[dual.idx(nfB)];
+      const V3 rfC = dual.vertices[dual.idx(nfC)];
+
+      const double A0B = sphericalAngle( rfA, rf, rfB );
+      const double B0C = sphericalAngle( rfB, rf, rfC );
+      const double C0A = sphericalAngle( rfC, rf, rfA );
+
+      // std::cout << "debug. angles = " << A0B << " " << B0C << " " << C0A << std::endl;
+      // std::cout << "debug. sum-2Pi = " << A0B+B0C+C0A-2.0*M_PI << std::endl;
+      // assert( std::abs( A0B+B0C+C0A-2.0*M_PI ) < tol );
+      if( std::abs( A0B+B0C+C0A-2.0*M_PI ) > tol ){
+        std::cout << "debug. angles = " << A0B << " " << B0C << " " << C0A << std::endl;
+        std::cout << "debug. sum-2Pi = " << A0B+B0C+C0A-2.0*M_PI << std::endl;
+        sqrd += basePoints.size()*basePoints.size();
+      }
+
+      const double diff1 = A0B - 2.0*M_PI/3.0;
+      const double diff2 = B0C - 2.0*M_PI/3.0;
+      const double diff3 = C0A - 2.0*M_PI/3.0;
+      sqrd += diff1*diff1;
+      sqrd += diff2*diff2;
+      sqrd += diff3*diff3;
+    }
+    return std::sqrt( sqrd/basePoints.size() );
+  }
+
+};
+
+

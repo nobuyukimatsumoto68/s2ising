@@ -30,6 +30,7 @@ using M3 = Eigen::Matrix3d;
 using M2 = Eigen::Matrix2cd;
 using Complex = std::complex<double>;
 
+const int nparallel = 1;
 
 
 #include "sphere.h"
@@ -39,7 +40,6 @@ using Complex = std::complex<double>;
 // #include "dual_optimizer.h"
 
 #include "connection.h"
-
 
 
 // #include <omp.h>
@@ -63,7 +63,6 @@ int main(int argc, char* argv[]){
   std::cout << std::scientific << std::setprecision(25);
   std::clog << std::scientific << std::setprecision(25);
 
-  const int nparallel = 12;
   omp_set_num_threads(nparallel);
 
   // --------------------
@@ -76,12 +75,13 @@ int main(int argc, char* argv[]){
   assert(lattice.NVertices()==N);
   RefinedIcosahedronDual dual(lattice);
   DualSpinStructure spin(dual);
-  Fermion D(spin);
+  const bool is_Rich = true;
+  Fermion D(spin, false, is_Rich);
 
   // const Idx nloops = std::pow(2,N);
   DualLoop<N> loop(D);
 
-  Ising ising(loop);
+  Ising ising(loop, is_Rich);
 
   double sum = 0.0;
   for(Idx q=0; q<std::pow(2,N); q++){
